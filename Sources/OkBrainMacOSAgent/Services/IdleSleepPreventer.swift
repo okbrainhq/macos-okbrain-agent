@@ -1,38 +1,55 @@
+import Combine
 import Foundation
 
-final class IdleSleepPreventer {
-  private static let activitySummary = "ProcessInfo activity: userInitiated + idleSystemSleepDisabled (display sleep allowed)"
+@MainActor
+final class IdleSleepPreventer: ObservableObject {
+  private static let defaultsKey = "preventIdleSleepEnabled"
 
+  private let defaults: UserDefaults
+  private var isRunning = false
   private var activity: NSObjectProtocol?
 
-  var currentSummary: String? {
-    activity == nil ? nil : Self.activitySummary
+  @Published var isEnabled: Bool {
+    didSet {
+      guard isEnabled != oldValue else { return }
+      defaults.set(isEnabled, forKey: Self.defaultsKey)
+      updateActivity()
+    }
   }
 
-  @discardableResult
-  func start(reason: String) -> String {
-    if activity != nil {
-      return Self.activitySummary
-    }
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+    defaults.register(defaults: [Self.defaultsKey: true])
+    isEnabled = defaults.bool(forKey: Self.defaultsKey)
+  }
 
-    activity = ProcessInfo.processInfo.beginActivity(
-      options: [.userInitiated, .idleSystemSleepDisabled],
-      reason: reason
-    )
-
-    return Self.activitySummary
+  func start() {
+    isRunning = true
+    updateActivity()
   }
 
   func stop() {
-    guard let activity else {
-      return
-    }
+    isRunning = false
+    updateActivity()
+  }
 
-    ProcessInfo.processInfo.endActivity(activity)
-    self.activity = nil
+  private func updateActivity() {
+    if isRunning && isEnabled {
+      if activity == nil {
+        activity = ProcessInfo.processInfo.beginActivity(
+          options: [.userInitiated, .idleSystemSleepDisabled],
+          reason: "OkBrain Agent is preventing idle sleep."
+        )
+      }
+    } else if let activity {
+      ProcessInfo.processInfo.endActivity(activity)
+      self.activity = nil
+    }
   }
 
   deinit {
-    stop()
+    if let activity {
+      ProcessInfo.processInfo.endActivity(activity)
+    }
   }
 }
