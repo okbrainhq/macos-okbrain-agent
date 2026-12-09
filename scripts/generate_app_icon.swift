@@ -9,7 +9,7 @@ guard arguments.count >= 2 else {
 }
 
 let outputURL = URL(fileURLWithPath: arguments[1])
-let symbolName = arguments.count >= 3 ? arguments[2] : "camera.viewfinder"
+let symbolName = arguments.count >= 3 ? arguments[2] : "brain.head.profile"
 let fileManager = FileManager.default
 let iconsetURL = outputURL.deletingPathExtension().appendingPathExtension("iconset")
 
